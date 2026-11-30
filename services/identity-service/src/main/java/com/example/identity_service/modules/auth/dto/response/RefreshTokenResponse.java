@@ -1,4 +1,4 @@
-package com.example.finflow.modules.auth.dto.response;
+package com.example.identity_service.modules.auth.dto.response;
 
 public record RefreshTokenResponse(String refreshToken) {
 }

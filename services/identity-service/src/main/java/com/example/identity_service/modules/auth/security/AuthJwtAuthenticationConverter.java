@@ -1,11 +1,11 @@
-package com.example.finflow.modules.auth.security;
+package com.example.identity_service.modules.auth.security;
 
-import com.example.finflow.modules.auth.entity.AuthSession;
-import com.example.finflow.modules.auth.entity.User;
-import com.example.finflow.modules.auth.enums.RoleEnum;
-import com.example.finflow.modules.auth.repository.AuthSessionRepository;
-import com.example.finflow.modules.auth.repository.BlockedAccessTokenRepository;
-import com.example.finflow.modules.auth.repository.UserRepository;
+import com.example.identity_service.modules.auth.entity.AuthSession;
+import com.example.identity_service.modules.auth.entity.User;
+import com.example.identity_service.modules.auth.enums.RoleEnum;
+import com.example.identity_service.modules.auth.repository.AuthSessionRepository;
+import com.example.identity_service.modules.auth.repository.BlockedAccessTokenRepository;
+import com.example.identity_service.modules.auth.repository.UserRepository;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.security.authentication.AbstractAuthenticationToken;

@@ -1,6 +1,6 @@
-package com.example.finflow.modules.auth.security;
+package com.example.identity_service.modules.auth.security;
 
-import com.example.finflow.modules.auth.enums.RoleEnum;
+import com.example.identity_service.modules.auth.enums.RoleEnum;
 
 public record AuthPrincipal(
     Long userId,

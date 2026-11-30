@@ -1,6 +1,6 @@
-package com.example.finflow.modules.auth.repository;
+package com.example.identity_service.modules.auth.repository;
 
-import com.example.finflow.modules.auth.entity.RefreshToken;
+import com.example.identity_service.modules.auth.entity.RefreshToken;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.Lock;

@@ -1,4 +1,4 @@
-package com.example.finflow.modules.auth.utils;
+package com.example.identity_service.modules.auth.utils;
 
 public record GeneratedTokens(String accessToken, String refreshToken) {
 }

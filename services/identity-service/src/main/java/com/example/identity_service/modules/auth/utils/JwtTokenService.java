@@ -1,7 +1,7 @@
-package com.example.finflow.modules.auth.utils;
+package com.example.identity_service.modules.auth.utils;
 
-import com.example.finflow.modules.auth.entity.AuthSession;
-import com.example.finflow.modules.auth.entity.User;
+import com.example.identity_service.modules.auth.entity.AuthSession;
+import com.example.identity_service.modules.auth.entity.User;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;

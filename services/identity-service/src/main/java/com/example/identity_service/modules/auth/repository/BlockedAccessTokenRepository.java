@@ -1,6 +1,6 @@
-package com.example.finflow.modules.auth.repository;
+package com.example.identity_service.modules.auth.repository;
 
-import com.example.finflow.modules.auth.entity.BlockedAccessToken;
+import com.example.identity_service.modules.auth.entity.BlockedAccessToken;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BlockedAccessTokenRepository extends JpaRepository<BlockedAccessToken, Long> {

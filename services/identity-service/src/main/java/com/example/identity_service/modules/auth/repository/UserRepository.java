@@ -1,6 +1,6 @@
-package com.example.finflow.modules.auth.repository;
+package com.example.identity_service.modules.auth.repository;
 
-import com.example.finflow.modules.auth.entity.User;
+import com.example.identity_service.modules.auth.entity.User;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 

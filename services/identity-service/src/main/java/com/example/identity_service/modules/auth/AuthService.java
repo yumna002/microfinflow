@@ -1,27 +1,28 @@
-package com.example.finflow.modules.auth;
+package com.example.identity_service.modules.auth;
 
-import com.example.finflow.modules.auth.dto.request.LoginRequest;
-import com.example.finflow.modules.auth.dto.request.RefreshTokenRequest;
-import com.example.finflow.modules.auth.dto.request.RegisterRequest;
-import com.example.finflow.modules.auth.dto.response.AuthResponse;
-import com.example.finflow.modules.auth.dto.response.RefreshTokenResponse;
-import com.example.finflow.modules.auth.entity.AuthSession;
-import com.example.finflow.modules.auth.entity.BlockedAccessToken;
-import com.example.finflow.modules.auth.entity.RefreshToken;
-import com.example.finflow.modules.auth.entity.User;
-import com.example.finflow.modules.auth.enums.RoleEnum;
-import com.example.finflow.modules.auth.repository.AuthSessionRepository;
-import com.example.finflow.modules.auth.repository.BlockedAccessTokenRepository;
-import com.example.finflow.modules.auth.repository.RefreshTokenRepository;
-import com.example.finflow.modules.auth.repository.UserRepository;
-import com.example.finflow.modules.auth.security.AuthPrincipal;
-import com.example.finflow.modules.auth.utils.GeneratedTokens;
-import com.example.finflow.modules.auth.utils.JwtTokenService;
+import com.example.identity_service.modules.auth.dto.request.LoginRequest;
+import com.example.identity_service.modules.auth.dto.request.RefreshTokenRequest;
+import com.example.identity_service.modules.auth.dto.request.RegisterRequest;
+import com.example.identity_service.modules.auth.dto.response.AuthResponse;
+import com.example.identity_service.modules.auth.dto.response.RefreshTokenResponse;
+import com.example.identity_service.modules.auth.entity.AuthSession;
+import com.example.identity_service.modules.auth.entity.BlockedAccessToken;
+import com.example.identity_service.modules.auth.entity.RefreshToken;
+import com.example.identity_service.modules.auth.entity.User;
+import com.example.identity_service.modules.auth.enums.RoleEnum;
+import com.example.identity_service.modules.auth.repository.AuthSessionRepository;
+import com.example.identity_service.modules.auth.repository.BlockedAccessTokenRepository;
+import com.example.identity_service.modules.auth.repository.RefreshTokenRepository;
+import com.example.identity_service.modules.auth.repository.UserRepository;
+import com.example.identity_service.modules.auth.security.AuthPrincipal;
+import com.example.identity_service.modules.auth.utils.GeneratedTokens;
+import com.example.identity_service.modules.auth.utils.JwtTokenService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
 import java.util.Locale;
-import org.apache.commons.codec.digest.DigestUtils;
+import java.util.HexFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -129,7 +130,7 @@ public class AuthService {
             .orElseThrow(() -> new AuthException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
 
         //compares the presented token with the stored hash using constant-time comparison
-        String presentedHash = DigestUtils.sha256Hex(request.refreshToken());
+        String presentedHash = hashToken(request.refreshToken());
         boolean matches = MessageDigest.isEqual(
             storedToken.getTokenHash().getBytes(StandardCharsets.US_ASCII),
             presentedHash.getBytes(StandardCharsets.US_ASCII)
@@ -142,7 +143,7 @@ public class AuthService {
 
         //generates and stores a replacement refresh-token hash
         String newRefreshToken = jwtTokenService.generateRefreshToken();
-        storedToken.rotate(DigestUtils.sha256Hex(newRefreshToken));
+        storedToken.rotate(hashToken(newRefreshToken));
         return new RefreshTokenResponse(newRefreshToken);
     }
 
@@ -167,7 +168,7 @@ public class AuthService {
 
         //stores only the refresh-token hash for later verification
         refreshTokenRepository.save(
-            new RefreshToken(session, DigestUtils.sha256Hex(tokens.refreshToken()))
+            new RefreshToken(session, hashToken(tokens.refreshToken()))
         );
         return new AuthResponse(tokens.accessToken(), tokens.refreshToken());
     }
@@ -188,5 +189,15 @@ public class AuthService {
     //normalizes usernames consistently during registration and login
     private String normalizeUsername(String username) {
         return username.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private String hashToken(String token) {
+        try {
+            return HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))
+            );
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 }

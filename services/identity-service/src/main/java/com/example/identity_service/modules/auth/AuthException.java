@@ -1,4 +1,4 @@
-package com.example.finflow.modules.auth;
+package com.example.identity_service.modules.auth;
 
 import org.springframework.http.HttpStatus;
 

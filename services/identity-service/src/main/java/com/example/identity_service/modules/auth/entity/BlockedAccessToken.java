@@ -1,4 +1,4 @@
-package com.example.finflow.modules.auth.entity;
+package com.example.identity_service.modules.auth.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -1,8 +1,8 @@
-package com.example.finflow.modules.auth;
+package com.example.identity_service.modules.auth;
 
-import com.example.finflow.common.response.ApiResponse;
-import com.example.finflow.modules.auth.dto.request.LoginRequest;
-import com.example.finflow.modules.auth.dto.response.AuthResponse;
+import com.example.identity_service.common.response.ApiResponse;
+import com.example.identity_service.modules.auth.dto.request.LoginRequest;
+import com.example.identity_service.modules.auth.dto.response.AuthResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;

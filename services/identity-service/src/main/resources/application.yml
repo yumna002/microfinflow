@@ -1,4 +1,5 @@
 spring:
+  config:
   application:
     name: identity-service
 
@@ -20,7 +21,7 @@ server:
 
 auth:
   jwt:
-    private-key-location: ${JWT_PRIVATE_KEY_LOCATION:classpath:keys/private.pem}
+    secret: ${JWT_SECRET:finflow-local-dev-secret-key-2026-change-before-production}
     access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
     refresh-token-days: ${JWT_REFRESH_TOKEN_DAYS:7}
     issuer: ${JWT_ISSUER:microfinflow-identity}

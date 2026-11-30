@@ -37,3 +37,7 @@ Thumbs.db
 # Private JWT keys
 **/private.pem
 **/private.key
+
+### My Additional Things ###
+temp.md
+/myScripts/

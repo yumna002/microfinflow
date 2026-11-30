@@ -1,4 +1,4 @@
-package com.example.finflow.modules.auth.dto.request;
+package com.example.identity_service.modules.auth.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

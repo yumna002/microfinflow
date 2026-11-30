@@ -1,4 +1,4 @@
-package com.example.finflow.modules.auth.enums;
+package com.example.identity_service.modules.auth.enums;
 
 public enum RoleEnum {
     USER("user"),
