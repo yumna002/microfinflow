@@ -11,6 +11,8 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 
+
+
 @Entity
 @Table(
     name = "blocked_access_tokens",

@@ -2,10 +2,8 @@ package com.example.identity_service.modules.auth;
 
 import com.example.identity_service.common.response.ApiResponse;
 import com.example.identity_service.modules.auth.dto.request.LoginRequest;
-import com.example.identity_service.modules.auth.dto.request.RefreshTokenRequest;
 import com.example.identity_service.modules.auth.dto.request.RegisterRequest;
 import com.example.identity_service.modules.auth.dto.response.AuthResponse;
-import com.example.identity_service.modules.auth.dto.response.RefreshTokenResponse;
 import com.example.identity_service.modules.auth.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
@@ -16,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+
+
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -25,6 +25,7 @@ public class AuthController {
     public AuthController(AuthService authService) {
         this.authService = authService;
     }
+    
 
     @PostMapping("/register")
     public ApiResponse<Void> register(@Valid @RequestBody RegisterRequest request) {
@@ -54,18 +55,5 @@ public class AuthController {
     public ApiResponse<Void> logoutAll(@AuthenticationPrincipal AuthPrincipal principal) {
         authService.logoutAll(principal);
         return ApiResponse.success(HttpStatus.OK.value(), "All sessions logged out", null);
-    }
-
-    @PostMapping("/refresh-token")
-    @SecurityRequirement(name = "bearerAuth")
-    public ApiResponse<RefreshTokenResponse> updateRefreshToken(
-        @AuthenticationPrincipal AuthPrincipal principal,
-        @Valid @RequestBody RefreshTokenRequest request
-    ) {
-        return ApiResponse.success(
-            HttpStatus.OK.value(),
-            "Refresh token updated",
-            authService.updateRefreshToken(principal, request)
-        );
     }
 }

@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
+
+
 public interface AuthSessionRepository extends JpaRepository<AuthSession, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AuthSession> findByIdAndUser_Id(Long id, Long userId);

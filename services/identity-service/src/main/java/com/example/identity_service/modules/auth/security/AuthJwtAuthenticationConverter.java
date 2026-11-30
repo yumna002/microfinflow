@@ -16,6 +16,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+
+
 @Component
 public class AuthJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
@@ -33,6 +35,7 @@ public class AuthJwtAuthenticationConverter implements Converter<Jwt, AbstractAu
         this.blockedAccessTokenRepository = blockedAccessTokenRepository;
     }
 
+    
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         Long userId = parseId(jwt.getClaimAsString("userId"));

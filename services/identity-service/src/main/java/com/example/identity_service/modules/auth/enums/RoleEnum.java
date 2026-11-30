@@ -1,5 +1,7 @@
 package com.example.identity_service.modules.auth.enums;
 
+
+
 public enum RoleEnum {
     USER("user"),
     ADMIN("admin");

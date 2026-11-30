@@ -4,9 +4,7 @@ import com.example.identity_service.modules.auth.entity.AuthSession;
 import com.example.identity_service.modules.auth.entity.User;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Base64;
 import java.util.UUID;
-import java.security.SecureRandom;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -15,10 +13,10 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.stereotype.Service;
 
+
+
 @Service
 public class JwtTokenService {
-
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final JwtEncoder jwtEncoder;
     private final long accessTokenMinutes;
@@ -34,7 +32,8 @@ public class JwtTokenService {
         this.accessTokenMinutes = accessTokenMinutes;
     }
 
-    public GeneratedTokens generateTokens(User user, AuthSession session) {
+    
+    public String generateAccessToken(User user, AuthSession session) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
             .issuer("finflow")
@@ -48,19 +47,11 @@ public class JwtTokenService {
             .claim("userTokenVersion", user.getTokenVersion())
             .build();
 
-        String accessToken = jwtEncoder.encode(
+        return jwtEncoder.encode(
             JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(),
                 claims
             )
         ).getTokenValue();
-
-        return new GeneratedTokens(accessToken, generateRefreshToken());
-    }
-
-    public String generateRefreshToken() {
-        byte[] refreshBytes = new byte[32];
-        SECURE_RANDOM.nextBytes(refreshBytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(refreshBytes);
     }
 }
