@@ -21,7 +21,8 @@ server:
 
 auth:
   jwt:
-    secret: ${JWT_SECRET:finflow-local-dev-secret-key-2026-change-before-production}
+    private-key-location: ${JWT_PRIVATE_KEY_LOCATION}
+    public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
     access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
     issuer: ${JWT_ISSUER:microfinflow-identity}
     audience: ${JWT_AUDIENCE:microfinflow}
