@@ -1,6 +1,7 @@
-package com.example.finflow.modules.payment.provider;
+package com.example.money_movement_service.modules.payment.provider;
 
-//represent the result returned by a payment provider
+
+
 public record PaymentResult(
     PaymentStatus paymentStatus,
     String providerReference,

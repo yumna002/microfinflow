@@ -1,27 +1,28 @@
-package com.example.finflow.modules.payment.provider;
+package com.example.money_movement_service.modules.payment.provider;
 
-import com.example.finflow.modules.transaction.entity.Transaction;
+import com.example.money_movement_service.modules.transaction.entity.Transaction;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
-//simulate an external payment provider
+
+
 @Component
 public class SimulatedPaymentProvider implements PaymentProvider {
 
-    //simulate deposit processing
     @Override
     public PaymentResult deposit(Transaction transaction) {
+        //simulate deposit processing
         return PaymentResult.success(generateProviderReference());
     }
 
-    //simulate withdrawal processing
     @Override
     public PaymentResult withdraw(Transaction transaction) {
+        //simulate withdrawal processing
         return PaymentResult.success(generateProviderReference());
     }
 
-    //generate a unique simulated provider reference
     private String generateProviderReference() {
+        //generate a unique simulated provider reference
         return "SIM-" + UUID.randomUUID();
     }
 }

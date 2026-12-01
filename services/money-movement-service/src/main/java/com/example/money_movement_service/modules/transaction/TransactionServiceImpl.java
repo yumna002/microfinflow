@@ -1,22 +1,21 @@
-package com.example.finflow.modules.transaction;
+package com.example.money_movement_service.modules.transaction;
 
-import com.example.finflow.modules.auth.security.AuthPrincipal;
-import com.example.finflow.modules.payment.provider.PaymentProvider;
-import com.example.finflow.modules.payment.provider.PaymentResult;
-import com.example.finflow.modules.transaction.dto.request.DepositRequest;
-import com.example.finflow.modules.transaction.dto.request.WithdrawalRequest;
-import com.example.finflow.modules.transaction.dto.response.TransactionResponse;
-import com.example.finflow.modules.transaction.entity.Transaction;
-import com.example.finflow.modules.transaction.enums.TransactionStatus;
-import com.example.finflow.modules.transaction.enums.TransactionType;
-import com.example.finflow.modules.transaction.mapper.TransactionMapper;
-import com.example.finflow.modules.transaction.repository.TransactionRepository;
-import com.example.finflow.modules.wallet.entity.Wallet;
-import com.example.finflow.modules.wallet.enums.WalletCurrency;
-import com.example.finflow.modules.wallet.repository.WalletRepository;
+import com.example.money_movement_service.common.enums.Currency;
+import com.example.money_movement_service.security.AuthPrincipal;
+import com.example.money_movement_service.modules.payment.provider.PaymentProvider;
+import com.example.money_movement_service.modules.payment.provider.PaymentResult;
+import com.example.money_movement_service.modules.transaction.client.WalletClient;
+import com.example.money_movement_service.modules.transaction.dto.request.DepositRequest;
+import com.example.money_movement_service.modules.transaction.dto.request.WithdrawalRequest;
+import com.example.money_movement_service.modules.transaction.dto.response.TransactionResponse;
+import com.example.money_movement_service.modules.transaction.entity.Transaction;
+import com.example.money_movement_service.modules.transaction.enums.TransactionStatus;
+import com.example.money_movement_service.modules.transaction.enums.TransactionType;
+import com.example.money_movement_service.modules.transaction.mapper.TransactionMapper;
+import com.example.money_movement_service.modules.transaction.repository.TransactionRepository;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -32,23 +31,21 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class TransactionServiceImpl implements TransactionService {
 
-    private static final BigDecimal MAX_BALANCE = new BigDecimal("99999999999999999.99");
-
-    private final WalletRepository walletRepository;
+    private final WalletClient walletClient;
     private final TransactionRepository transactionRepository;
     private final TransactionMapper transactionMapper;
     private final PaymentProvider paymentProvider;
     private final TransactionTemplate transactionTemplate;
 
-    //receives the repositories, mapper, provider, and transaction manager used by transaction operations
+    //receives persistence, wallet API, mapping, provider, and transaction infrastructure
     public TransactionServiceImpl(
-        WalletRepository walletRepository,
+        WalletClient walletClient,
         TransactionRepository transactionRepository,
         TransactionMapper transactionMapper,
         PaymentProvider paymentProvider,
         PlatformTransactionManager transactionManager
     ) {
-        this.walletRepository = walletRepository;
+        this.walletClient = walletClient;
         this.transactionRepository = transactionRepository;
         this.transactionMapper = transactionMapper;
         this.paymentProvider = paymentProvider;
@@ -73,7 +70,7 @@ public class TransactionServiceImpl implements TransactionService {
         //calls the provider after the preparation transaction has committed
         PaymentResult paymentResult = paymentProvider.deposit(transaction);
 
-        //atomically credits a successful deposit and updates its transaction status
+        //completes a successful wallet reservation and updates its transaction status
         return transactionTemplate.execute(status ->
             settleDeposit(userId, transaction.getReference(), paymentResult)
         );
@@ -112,7 +109,7 @@ public class TransactionServiceImpl implements TransactionService {
         Long userId = getAuthenticatedUserId();
 
         //queries by both reference and owner to avoid exposing another user's transaction
-        Transaction transaction = transactionRepository.findByReferenceAndUser_Id(reference, userId)
+        Transaction transaction = transactionRepository.findByReferenceAndUserId(reference, userId)
             .orElseThrow(() -> new TransactionException(HttpStatus.NOT_FOUND, "Transaction not found"));
         return transactionMapper.toResponse(transaction);
     }
@@ -125,26 +122,15 @@ public class TransactionServiceImpl implements TransactionService {
         Long userId = getAuthenticatedUserId();
 
         //loads and maps only the authenticated user's transactions
-        return transactionRepository.findAllByUser_Id(userId, pageable).map(transactionMapper::toResponse);
-    }
-
-    //loads the authenticated user's wallet under a write lock and verifies its currency
-    private Wallet findAndValidateWallet(Long userId, WalletCurrency currency) {
-        Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
-            .orElseThrow(() -> new TransactionException(HttpStatus.NOT_FOUND, "Wallet not found"));
-        if (wallet.getCurrency() != currency) {
-            throw new TransactionException(HttpStatus.UNPROCESSABLE_ENTITY, "Transaction currency does not match wallet currency");
-        }
-        return wallet;
+        return transactionRepository.findAllByUserId(userId, pageable).map(transactionMapper::toResponse);
     }
 
     //validates a deposit and persists its pending transaction before provider processing
     private TransactionPreparation prepareDeposit(Long userId, DepositRequest request) {
         validateAmount(request.amount(), "Deposit");
-        Wallet wallet = findAndValidateWallet(userId, request.currency());
 
         Transaction existing = transactionRepository
-            .findByUser_IdAndIdempotencyKey(userId, request.idempotencyKey())
+            .findByUserIdAndIdempotencyKey(userId, request.idempotencyKey())
             .orElse(null);
         if (existing != null) {
             return new TransactionPreparation(
@@ -153,27 +139,22 @@ public class TransactionServiceImpl implements TransactionService {
             );
         }
 
-        //reserves balance capacity for this pending deposit to protect concurrent deposits
-        BigDecimal pendingDeposits = transactionRepository.sumAmountsByWalletIdAndTransactionTypeAndStatuses(
-            wallet.getId(),
-            TransactionType.DEPOSIT,
-            List.of(TransactionStatus.PENDING, TransactionStatus.PROCESSING)
+        String reference = generateReference();
+        WalletClient.WalletAccount wallet = walletClient.reserveDeposit(
+            userId,
+            reference,
+            request.amount(),
+            request.currency()
         );
-        if (wallet.getBalance().add(pendingDeposits).add(request.amount()).compareTo(MAX_BALANCE) > 0) {
-            throw new TransactionException(HttpStatus.UNPROCESSABLE_ENTITY, "Maximum wallet balance exceeded");
-        }
 
-        //creates a pending deposit transaction with a unique internal reference
-        Transaction transaction = transactionRepository.save(
-            new Transaction(
-                wallet.getUser(),
-                wallet,
-                TransactionType.DEPOSIT,
-                request.amount(),
-                request.currency(),
-                request.idempotencyKey(),
-                generateReference()
-            )
+        Transaction transaction = saveWithWalletReservation(
+            userId,
+            wallet,
+            TransactionType.DEPOSIT,
+            request.amount(),
+            request.currency(),
+            request.idempotencyKey(),
+            reference
         );
         return new TransactionPreparation(transaction, null);
     }
@@ -181,10 +162,9 @@ public class TransactionServiceImpl implements TransactionService {
     //validates available funds and commits a pending withdrawal with its amount reserved
     private TransactionPreparation prepareWithdrawal(Long userId, WithdrawalRequest request) {
         validateAmount(request.amount(), "Withdrawal");
-        Wallet wallet = findAndValidateWallet(userId, request.currency());
 
         Transaction existing = transactionRepository
-            .findByUser_IdAndIdempotencyKey(userId, request.idempotencyKey())
+            .findByUserIdAndIdempotencyKey(userId, request.idempotencyKey())
             .orElse(null);
         if (existing != null) {
             return new TransactionPreparation(
@@ -193,68 +173,100 @@ public class TransactionServiceImpl implements TransactionService {
             );
         }
 
-        //rejects withdrawals that exceed the wallet's available balance
-        if (wallet.getBalance().compareTo(request.amount()) < 0) {
-            throw new TransactionException(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient wallet balance");
-        }
+        String reference = generateReference();
+        WalletClient.WalletAccount wallet = walletClient.reserveWithdrawal(
+            userId,
+            reference,
+            request.amount(),
+            request.currency()
+        );
 
-        //reserves the amount and creates its pending transaction atomically
-        wallet.withdraw(request.amount());
-        Transaction transaction = transactionRepository.save(
-            new Transaction(
-                wallet.getUser(),
-                wallet,
-                TransactionType.WITHDRAWAL,
-                request.amount(),
-                request.currency(),
-                request.idempotencyKey(),
-                generateReference()
-            )
+        Transaction transaction = saveWithWalletReservation(
+            userId,
+            wallet,
+            TransactionType.WITHDRAWAL,
+            request.amount(),
+            request.currency(),
+            request.idempotencyKey(),
+            reference
         );
         return new TransactionPreparation(transaction, null);
     }
 
-    //applies the provider result and credits the wallet only after deposit success
+    //applies the provider result and completes the wallet reservation after deposit success
     private TransactionResponse settleDeposit(Long userId, String reference, PaymentResult paymentResult) {
         Transaction transaction = findTransaction(userId, reference);
-        Wallet wallet = findAndValidateWallet(userId, transaction.getCurrency());
         transaction.recordProviderReference(paymentResult.providerReference());
 
         switch (paymentResult.paymentStatus()) {
             case SUCCESS -> {
-                wallet.deposit(transaction.getAmount());
+                walletClient.completeReservation(userId, transaction.getReference());
                 transaction.complete(paymentResult.providerReference());
             }
-            case FAILED -> transaction.fail(paymentResult.failureReason());
+            case FAILED -> {
+                walletClient.releaseReservation(userId, transaction.getReference());
+                transaction.fail(paymentResult.failureReason());
+            }
             case PENDING -> transaction.markProcessing();
         }
         transactionRepository.flush();
-        walletRepository.flush();
         return transactionMapper.toResponse(transaction);
     }
 
     //confirms a successful withdrawal or restores its reservation after provider failure
     private TransactionResponse settleWithdrawal(Long userId, String reference, PaymentResult paymentResult) {
         Transaction transaction = findTransaction(userId, reference);
-        Wallet wallet = findAndValidateWallet(userId, transaction.getCurrency());
         transaction.recordProviderReference(paymentResult.providerReference());
 
         switch (paymentResult.paymentStatus()) {
-            case SUCCESS -> transaction.complete(paymentResult.providerReference());
+            case SUCCESS -> {
+                walletClient.completeReservation(userId, transaction.getReference());
+                transaction.complete(paymentResult.providerReference());
+            }
             case FAILED -> {
-                wallet.deposit(transaction.getAmount());
+                walletClient.releaseReservation(userId, transaction.getReference());
                 transaction.fail(paymentResult.failureReason());
             }
             case PENDING -> transaction.markProcessing();
         }
         transactionRepository.flush();
-        walletRepository.flush();
         return transactionMapper.toResponse(transaction);
+    }
+
+    private Transaction saveWithWalletReservation(
+        Long userId,
+        WalletClient.WalletAccount wallet,
+        TransactionType transactionType,
+        BigDecimal amount,
+        Currency currency,
+        String idempotencyKey,
+        String reference
+    ) {
+        try {
+            return transactionRepository.saveAndFlush(
+                new Transaction(
+                    userId,
+                    wallet.id(),
+                    transactionType,
+                    amount,
+                    currency,
+                    idempotencyKey,
+                    reference
+                )
+            );
+        } catch (DataAccessException exception) {
+            try {
+                walletClient.releaseReservation(userId, reference);
+            } catch (TransactionException compensationException) {
+                exception.addSuppressed(compensationException);
+            }
+            throw exception;
+        }
     }
 
     //loads a transaction owned by the authenticated user for provider-result settlement
     private Transaction findTransaction(Long userId, String reference) {
-        return transactionRepository.findByReferenceAndUser_Id(reference, userId)
+        return transactionRepository.findByReferenceAndUserId(reference, userId)
             .orElseThrow(() -> new TransactionException(HttpStatus.NOT_FOUND, "Transaction not found"));
     }
 
@@ -279,7 +291,7 @@ public class TransactionServiceImpl implements TransactionService {
         Transaction existing,
         TransactionType requestedType,
         BigDecimal requestedAmount,
-        WalletCurrency requestedCurrency
+        Currency requestedCurrency
     ) {
         if (existing.getTransactionType() != requestedType
             || existing.getAmount().compareTo(requestedAmount) != 0

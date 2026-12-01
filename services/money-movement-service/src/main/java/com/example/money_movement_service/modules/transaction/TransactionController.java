@@ -1,9 +1,9 @@
-package com.example.finflow.modules.transaction;
+package com.example.money_movement_service.modules.transaction;
 
-import com.example.finflow.common.response.ApiResponse;
-import com.example.finflow.modules.transaction.dto.request.DepositRequest;
-import com.example.finflow.modules.transaction.dto.request.WithdrawalRequest;
-import com.example.finflow.modules.transaction.dto.response.TransactionResponse;
+import com.example.money_movement_service.common.response.ApiResponse;
+import com.example.money_movement_service.modules.transaction.dto.request.DepositRequest;
+import com.example.money_movement_service.modules.transaction.dto.request.WithdrawalRequest;
+import com.example.money_movement_service.modules.transaction.dto.response.TransactionResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;

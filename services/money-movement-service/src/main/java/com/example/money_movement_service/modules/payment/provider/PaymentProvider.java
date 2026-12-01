@@ -1,8 +1,9 @@
-package com.example.finflow.modules.payment.provider;
+package com.example.money_movement_service.modules.payment.provider;
 
-import com.example.finflow.modules.transaction.entity.Transaction;
+import com.example.money_movement_service.modules.transaction.entity.Transaction;
 
-//define the contract implemented by every payment provider
+
+
 public interface PaymentProvider {
 
     //process a deposit through the payment provider

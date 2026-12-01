@@ -2,9 +2,15 @@ package com.example.wallet_service.modules.wallet;
 
 import com.example.wallet_service.modules.identity.IdentityUserClient;
 import com.example.wallet_service.modules.wallet.dto.request.DepositRequest;
+import com.example.wallet_service.modules.wallet.dto.request.WalletReservationRequest;
+import com.example.wallet_service.modules.wallet.dto.response.InternalWalletResponse;
 import com.example.wallet_service.modules.wallet.dto.response.WalletResponse;
 import com.example.wallet_service.modules.wallet.entity.Wallet;
+import com.example.wallet_service.modules.wallet.entity.WalletReservation;
+import com.example.wallet_service.modules.wallet.enums.WalletReservationStatus;
+import com.example.wallet_service.modules.wallet.enums.WalletReservationType;
 import com.example.wallet_service.modules.wallet.repository.WalletRepository;
+import com.example.wallet_service.modules.wallet.repository.WalletReservationRepository;
 import com.example.wallet_service.security.AuthPrincipal;
 import java.math.BigDecimal;
 import org.springframework.http.HttpStatus;
@@ -19,11 +25,95 @@ public class WalletService {
     //stores the largest balance supported by the wallet's database precision
     private static final BigDecimal MAX_BALANCE = new BigDecimal("99999999999999999.99");
     private final WalletRepository walletRepository;
+    private final WalletReservationRepository walletReservationRepository;
     private final IdentityUserClient identityUserClient;
 
-    public WalletService(WalletRepository walletRepository, IdentityUserClient identityUserClient) {
+    public WalletService(
+        WalletRepository walletRepository,
+        WalletReservationRepository walletReservationRepository,
+        IdentityUserClient identityUserClient
+    ) {
         this.walletRepository = walletRepository;
+        this.walletReservationRepository = walletReservationRepository;
         this.identityUserClient = identityUserClient;
+    }
+
+    @Transactional
+    public InternalWalletResponse reserveForMoneyMovement(Long userId, WalletReservationRequest request) {
+        validateReservationRequest(request);
+        Wallet wallet = findWalletForUpdate(userId);
+        if (!wallet.getCurrency().name().equals(request.currency())) {
+            throw new WalletException(HttpStatus.UNPROCESSABLE_ENTITY, "Transaction currency does not match wallet currency");
+        }
+
+        WalletReservation existing = walletReservationRepository
+            .findByWallet_IdAndReference(wallet.getId(), request.reference())
+            .orElse(null);
+        if (existing != null) {
+            if (!existing.matches(request.amount(), request.type())
+                || existing.getStatus() != WalletReservationStatus.ACTIVE) {
+                throw new WalletException(HttpStatus.CONFLICT, "Wallet reservation reference has already been used");
+            }
+            return toInternalResponse(wallet);
+        }
+
+        if (request.type() == WalletReservationType.DEPOSIT) {
+            BigDecimal activeDeposits = activeDepositReservations(wallet);
+            if (wallet.getBalance().add(activeDeposits).add(request.amount()).compareTo(MAX_BALANCE) > 0) {
+                throw new WalletException(HttpStatus.UNPROCESSABLE_ENTITY, "Maximum wallet balance exceeded");
+            }
+        } else {
+            if (wallet.getBalance().compareTo(request.amount()) < 0) {
+                throw new WalletException(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient wallet balance");
+            }
+            wallet.withdraw(request.amount());
+        }
+
+        walletReservationRepository.saveAndFlush(
+            new WalletReservation(wallet, request.reference(), request.amount(), request.type())
+        );
+        walletRepository.flush();
+        return toInternalResponse(wallet);
+    }
+
+    @Transactional
+    public void completeReservationForMoneyMovement(Long userId, String reference) {
+        Wallet wallet = findWalletForUpdate(userId);
+        WalletReservation reservation = findReservation(wallet, reference);
+        if (reservation.getStatus() == WalletReservationStatus.COMPLETED) {
+            return;
+        }
+        if (reservation.getStatus() == WalletReservationStatus.RELEASED) {
+            throw new WalletException(HttpStatus.CONFLICT, "Released wallet reservation cannot be completed");
+        }
+
+        if (reservation.getType() == WalletReservationType.DEPOSIT) {
+            wallet.deposit(reservation.getAmount());
+        }
+        reservation.complete();
+        walletRepository.flush();
+        walletReservationRepository.flush();
+    }
+
+    @Transactional
+    public void releaseReservationForMoneyMovement(Long userId, String reference) {
+        Wallet wallet = findWalletForUpdate(userId);
+        WalletReservation reservation = walletReservationRepository
+            .findByWallet_IdAndReference(wallet.getId(), reference)
+            .orElse(null);
+        if (reservation == null || reservation.getStatus() == WalletReservationStatus.RELEASED) {
+            return;
+        }
+        if (reservation.getStatus() == WalletReservationStatus.COMPLETED) {
+            throw new WalletException(HttpStatus.CONFLICT, "Completed wallet reservation cannot be released");
+        }
+
+        if (reservation.getType() == WalletReservationType.WITHDRAWAL) {
+            wallet.deposit(reservation.getAmount());
+        }
+        reservation.release();
+        walletRepository.flush();
+        walletReservationRepository.flush();
     }
 
 
@@ -62,7 +152,7 @@ public class WalletService {
             .orElseThrow(() -> new WalletException(HttpStatus.NOT_FOUND, "Wallet not found"));
 
         //prevents the resulting balance from exceeding the database column's supported range
-        if (wallet.getBalance().add(amount).compareTo(MAX_BALANCE) > 0) {
+        if (wallet.getBalance().add(activeDepositReservations(wallet)).add(amount).compareTo(MAX_BALANCE) > 0) {
             throw new WalletException(HttpStatus.UNPROCESSABLE_ENTITY, "Maximum wallet balance exceeded");
         }
 
@@ -90,5 +180,43 @@ public class WalletService {
             wallet.getCreatedAt(),
             wallet.getUpdatedAt()
         );
+    }
+
+    private Wallet findWalletForUpdate(Long userId) {
+        return walletRepository.findByUserIdForUpdate(userId)
+            .orElseThrow(() -> new WalletException(HttpStatus.NOT_FOUND, "Wallet not found"));
+    }
+
+    private WalletReservation findReservation(Wallet wallet, String reference) {
+        return walletReservationRepository.findByWallet_IdAndReference(wallet.getId(), reference)
+            .orElseThrow(() -> new WalletException(HttpStatus.NOT_FOUND, "Wallet reservation not found"));
+    }
+
+    private BigDecimal activeDepositReservations(Wallet wallet) {
+        return walletReservationRepository.sumAmountsByWalletIdAndTypeAndStatus(
+            wallet.getId(),
+            WalletReservationType.DEPOSIT,
+            WalletReservationStatus.ACTIVE
+        );
+    }
+
+    private InternalWalletResponse toInternalResponse(Wallet wallet) {
+        return new InternalWalletResponse(wallet.getId(), wallet.getBalance(), wallet.getCurrency());
+    }
+
+    private void validateReservationRequest(WalletReservationRequest request) {
+        BigDecimal amount = request == null ? null : request.amount();
+        if (request == null
+            || request.reference() == null
+            || request.reference().isBlank()
+            || request.reference().length() > 100
+            || amount == null
+            || amount.signum() <= 0
+            || amount.stripTrailingZeros().scale() > 2
+            || amount.precision() - amount.scale() > 17
+            || request.currency() == null
+            || request.type() == null) {
+            throw new WalletException(HttpStatus.BAD_REQUEST, "Wallet reservation request is invalid");
+        }
     }
 }

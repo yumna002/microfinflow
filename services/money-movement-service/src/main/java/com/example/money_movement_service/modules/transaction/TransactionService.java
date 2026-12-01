@@ -1,8 +1,8 @@
-package com.example.finflow.modules.transaction;
+package com.example.money_movement_service.modules.transaction;
 
-import com.example.finflow.modules.transaction.dto.request.DepositRequest;
-import com.example.finflow.modules.transaction.dto.request.WithdrawalRequest;
-import com.example.finflow.modules.transaction.dto.response.TransactionResponse;
+import com.example.money_movement_service.modules.transaction.dto.request.DepositRequest;
+import com.example.money_movement_service.modules.transaction.dto.request.WithdrawalRequest;
+import com.example.money_movement_service.modules.transaction.dto.response.TransactionResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 

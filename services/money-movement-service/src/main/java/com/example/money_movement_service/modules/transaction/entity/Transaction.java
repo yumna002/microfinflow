@@ -1,21 +1,15 @@
-package com.example.finflow.modules.transaction.entity;
+package com.example.money_movement_service.modules.transaction.entity;
 
-import com.example.finflow.modules.auth.entity.User;
-import com.example.finflow.modules.transaction.enums.TransactionStatus;
-import com.example.finflow.modules.transaction.enums.TransactionType;
-import com.example.finflow.modules.wallet.entity.Wallet;
-import com.example.finflow.modules.wallet.enums.WalletCurrency;
+import com.example.money_movement_service.common.enums.Currency;
+import com.example.money_movement_service.modules.transaction.enums.TransactionStatus;
+import com.example.money_movement_service.modules.transaction.enums.TransactionType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -40,21 +34,11 @@ public class Transaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(
-        name = "user_id",
-        nullable = false,
-        foreignKey = @ForeignKey(name = "fk_transactions_user_id")
-    )
-    private User user;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(
-        name = "wallet_id",
-        nullable = false,
-        foreignKey = @ForeignKey(name = "fk_transactions_wallet_id")
-    )
-    private Wallet wallet;
+    @Column(name = "wallet_id", nullable = false)
+    private Long walletId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "transaction_type", nullable = false, length = 20)
@@ -65,7 +49,7 @@ public class Transaction {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 3)
-    private WalletCurrency currency;
+    private Currency currency;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "transaction_status", nullable = false, length = 20)
@@ -93,16 +77,16 @@ public class Transaction {
     }
 
     public Transaction(
-        User user,
-        Wallet wallet,
+        Long userId,
+        Long walletId,
         TransactionType transactionType,
         BigDecimal amount,
-        WalletCurrency currency,
+        Currency currency,
         String idempotencyKey,
         String reference
     ) {
-        this.user = user;
-        this.wallet = wallet;
+        this.userId = userId;
+        this.walletId = walletId;
         this.transactionType = transactionType;
         this.amount = amount;
         this.currency = currency;
@@ -146,12 +130,12 @@ public class Transaction {
         return id;
     }
 
-    public User getUser() {
-        return user;
+    public Long getUserId() {
+        return userId;
     }
 
-    public Wallet getWallet() {
-        return wallet;
+    public Long getWalletId() {
+        return walletId;
     }
 
     public TransactionType getTransactionType() {
@@ -162,7 +146,7 @@ public class Transaction {
         return amount;
     }
 
-    public WalletCurrency getCurrency() {
+    public Currency getCurrency() {
         return currency;
     }
 

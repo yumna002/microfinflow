@@ -30,9 +30,7 @@ public class WalletController {
 
     
     @GetMapping
-    public ResponseEntity<ApiResponse<WalletResponse>> getMyWallet(
-        @AuthenticationPrincipal AuthPrincipal principal
-    ) {
+    public ResponseEntity<ApiResponse<WalletResponse>> getMyWallet(@AuthenticationPrincipal AuthPrincipal principal) {
         WalletResponse wallet = walletService.getMyWallet(principal);
         return ResponseEntity.ok(
             ApiResponse.success(HttpStatus.OK.value(), "Wallet retrieved", wallet)
@@ -40,9 +38,7 @@ public class WalletController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<WalletResponse>> createWallet(
-        @AuthenticationPrincipal AuthPrincipal principal
-    ) {
+    public ResponseEntity<ApiResponse<WalletResponse>> createWallet(@AuthenticationPrincipal AuthPrincipal principal) {
         WalletResponse wallet = walletService.createWallet(principal);
         return ResponseEntity.status(HttpStatus.CREATED).body(
             ApiResponse.success(HttpStatus.CREATED.value(), "Wallet created", wallet)
@@ -50,10 +46,7 @@ public class WalletController {
     }
 
     @PostMapping("/deposits")
-    public ResponseEntity<ApiResponse<WalletResponse>> addToMyWallet(
-        @AuthenticationPrincipal AuthPrincipal principal,
-        @Valid @RequestBody DepositRequest request
-    ) {
+    public ResponseEntity<ApiResponse<WalletResponse>> addToMyWallet(@AuthenticationPrincipal AuthPrincipal principal, @Valid @RequestBody DepositRequest request) {
         WalletResponse wallet = walletService.addToWallet(principal, request);
         return ResponseEntity.ok(
             ApiResponse.success(HttpStatus.OK.value(), "Deposit successful", wallet)

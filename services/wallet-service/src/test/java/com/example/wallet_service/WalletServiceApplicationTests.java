@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WalletServiceApplicationTests {
 
 	private static final String WALLET_API_KEY = "test-wallet-identity-api-key";
+	private static final String MONEY_MOVEMENT_API_KEY = "test-money-movement-wallet-api-key";
 	private static final KeyPair TEST_KEY_PAIR = generateTestKeyPair();
 	private static final Path TEST_PUBLIC_KEY = createTestPublicKey(TEST_KEY_PAIR);
 
@@ -55,6 +56,7 @@ class WalletServiceApplicationTests {
 		registry.add("auth.jwt.public-key-location", () -> TEST_PUBLIC_KEY.toUri().toString());
 		registry.add("wallet.identity.service.base-url", () -> "http://localhost:8081");
 		registry.add("wallet.identity.service.api-key", () -> WALLET_API_KEY);
+		registry.add("wallet.money-movement.service.api-key", () -> MONEY_MOVEMENT_API_KEY);
 	}
 
 	@Test
@@ -65,6 +67,28 @@ class WalletServiceApplicationTests {
 	void walletEndpointRejectsRequestsWithoutBearerToken() throws Exception {
 		mockMvc.perform(get("/api/v1/wallet"))
 			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void internalWalletEndpointRejectsRequestsWithoutServiceApiKey() throws Exception {
+		mockMvc.perform(get("/internal/wallets/25"))
+			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void internalWalletEndpointAcceptsMoneyMovementServiceApiKey() throws Exception {
+		mockMvc.perform(post("/internal/wallets/999999999/reservations")
+				.header("X-Service-API-Key", MONEY_MOVEMENT_API_KEY)
+				.contentType("application/json")
+				.content("""
+					{
+						"reference": "TXN-missing-wallet",
+						"amount": 1.00,
+						"currency": "USD",
+						"type": "DEPOSIT"
+					}
+					"""))
+			.andExpect(status().isNotFound());
 	}
 
 	@Test

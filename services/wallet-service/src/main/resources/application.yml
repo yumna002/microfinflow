@@ -31,6 +31,9 @@ wallet:
     service:
       base-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
       api-key: ${WALLET_IDENTITY_API_KEY}
+  money-movement:
+    service:
+      api-key: ${MONEY_MOVEMENT_WALLET_API_KEY}
 
 springdoc:
   api-docs:

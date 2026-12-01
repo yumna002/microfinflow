@@ -1,7 +1,7 @@
-package com.example.finflow.modules.transaction.mapper;
+package com.example.money_movement_service.modules.transaction.mapper;
 
-import com.example.finflow.modules.transaction.dto.response.TransactionResponse;
-import com.example.finflow.modules.transaction.entity.Transaction;
+import com.example.money_movement_service.modules.transaction.dto.response.TransactionResponse;
+import com.example.money_movement_service.modules.transaction.entity.Transaction;
 import org.springframework.stereotype.Component;
 
 @Component

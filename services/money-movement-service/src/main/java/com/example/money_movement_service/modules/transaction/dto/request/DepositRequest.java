@@ -1,6 +1,6 @@
-package com.example.finflow.modules.transaction.dto.request;
+package com.example.money_movement_service.modules.transaction.dto.request;
 
-import com.example.finflow.modules.wallet.enums.WalletCurrency;
+import com.example.money_movement_service.common.enums.Currency;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -15,7 +15,7 @@ public record DepositRequest(
     BigDecimal amount,
 
     @NotNull(message = "Currency is required")
-    WalletCurrency currency,
+    Currency currency,
 
     @NotBlank(message = "Idempotency key is required")
     @Size(max = 100, message = "Idempotency key must be at most 100 characters")

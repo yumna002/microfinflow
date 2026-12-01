@@ -1,5 +1,6 @@
-
 spring:
+  config:
+    import: optional:file:./.env[.properties]
   application:
     name: money-movement-service
 
@@ -28,6 +29,7 @@ auth:
 services:
   wallet:
     base-url: ${WALLET_SERVICE_URL:http://localhost:8082}
+    api-key: ${MONEY_MOVEMENT_WALLET_API_KEY}
 
 springdoc:
   api-docs:

@@ -1,4 +1,4 @@
-package com.example.finflow.modules.transaction.enums;
+package com.example.money_movement_service.modules.transaction.enums;
 
 public enum TransactionType {
     DEPOSIT,
