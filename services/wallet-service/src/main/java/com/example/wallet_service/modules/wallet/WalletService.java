@@ -2,15 +2,19 @@ package com.example.wallet_service.modules.wallet;
 
 import com.example.wallet_service.modules.identity.IdentityUserClient;
 import com.example.wallet_service.modules.wallet.dto.request.DepositRequest;
+import com.example.wallet_service.modules.wallet.dto.request.InternalWalletTransferRequest;
 import com.example.wallet_service.modules.wallet.dto.request.WalletReservationRequest;
+import com.example.wallet_service.modules.wallet.dto.response.InternalWalletTransferResponse;
 import com.example.wallet_service.modules.wallet.dto.response.InternalWalletResponse;
 import com.example.wallet_service.modules.wallet.dto.response.WalletResponse;
 import com.example.wallet_service.modules.wallet.entity.Wallet;
 import com.example.wallet_service.modules.wallet.entity.WalletReservation;
+import com.example.wallet_service.modules.wallet.entity.WalletTransfer;
 import com.example.wallet_service.modules.wallet.enums.WalletReservationStatus;
 import com.example.wallet_service.modules.wallet.enums.WalletReservationType;
 import com.example.wallet_service.modules.wallet.repository.WalletRepository;
 import com.example.wallet_service.modules.wallet.repository.WalletReservationRepository;
+import com.example.wallet_service.modules.wallet.repository.WalletTransferRepository;
 import com.example.wallet_service.security.AuthPrincipal;
 import java.math.BigDecimal;
 import org.springframework.http.HttpStatus;
@@ -26,16 +30,65 @@ public class WalletService {
     private static final BigDecimal MAX_BALANCE = new BigDecimal("99999999999999999.99");
     private final WalletRepository walletRepository;
     private final WalletReservationRepository walletReservationRepository;
+    private final WalletTransferRepository walletTransferRepository;
     private final IdentityUserClient identityUserClient;
 
     public WalletService(
         WalletRepository walletRepository,
         WalletReservationRepository walletReservationRepository,
+        WalletTransferRepository walletTransferRepository,
         IdentityUserClient identityUserClient
     ) {
         this.walletRepository = walletRepository;
         this.walletReservationRepository = walletReservationRepository;
+        this.walletTransferRepository = walletTransferRepository;
         this.identityUserClient = identityUserClient;
+    }
+
+    @Transactional
+    public InternalWalletTransferResponse transferForMoneyMovement(InternalWalletTransferRequest request) {
+        validateTransferRequest(request);
+
+        Long firstUserId = Math.min(request.senderUserId(), request.receiverUserId());
+        Long secondUserId = Math.max(request.senderUserId(), request.receiverUserId());
+        Wallet firstWallet = findWalletForUpdate(firstUserId);
+        Wallet secondWallet = findWalletForUpdate(secondUserId);
+        Wallet senderWallet = request.senderUserId().equals(firstUserId) ? firstWallet : secondWallet;
+        Wallet receiverWallet = request.receiverUserId().equals(firstUserId) ? firstWallet : secondWallet;
+
+        WalletTransfer existing = walletTransferRepository.findByReference(request.reference()).orElse(null);
+        if (existing != null) {
+            if (!existing.matches(request)) {
+                throw new WalletException(HttpStatus.CONFLICT, "Wallet transfer reference has already been used");
+            }
+            return toInternalTransferResponse(existing);
+        }
+
+        if (!senderWallet.getCurrency().name().equals(request.currency())
+            || !receiverWallet.getCurrency().name().equals(request.currency())) {
+            throw new WalletException(HttpStatus.UNPROCESSABLE_ENTITY, "Transfer currency does not match both wallets");
+        }
+        if (senderWallet.getBalance().compareTo(request.amount()) < 0) {
+            throw new WalletException(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient wallet balance");
+        }
+        BigDecimal reservedDeposits = activeDepositReservations(receiverWallet);
+        if (receiverWallet.getBalance().add(reservedDeposits).add(request.amount()).compareTo(MAX_BALANCE) > 0) {
+            throw new WalletException(HttpStatus.UNPROCESSABLE_ENTITY, "Maximum wallet balance exceeded");
+        }
+
+        senderWallet.withdraw(request.amount());
+        receiverWallet.deposit(request.amount());
+        WalletTransfer transfer = walletTransferRepository.saveAndFlush(new WalletTransfer(
+            request.senderUserId(),
+            senderWallet.getId(),
+            request.receiverUserId(),
+            receiverWallet.getId(),
+            request.amount(),
+            senderWallet.getCurrency(),
+            request.reference()
+        ));
+        walletRepository.flush();
+        return toInternalTransferResponse(transfer);
     }
 
     @Transactional
@@ -202,6 +255,35 @@ public class WalletService {
 
     private InternalWalletResponse toInternalResponse(Wallet wallet) {
         return new InternalWalletResponse(wallet.getId(), wallet.getBalance(), wallet.getCurrency());
+    }
+
+    private InternalWalletTransferResponse toInternalTransferResponse(WalletTransfer transfer) {
+        return new InternalWalletTransferResponse(
+            transfer.getSenderWalletId(),
+            transfer.getReceiverWalletId(),
+            transfer.getCurrency().name()
+        );
+    }
+
+    private void validateTransferRequest(InternalWalletTransferRequest request) {
+        BigDecimal amount = request == null ? null : request.amount();
+        if (request == null
+            || request.senderUserId() == null
+            || request.senderUserId() <= 0
+            || request.receiverUserId() == null
+            || request.receiverUserId() <= 0
+            || request.senderUserId().equals(request.receiverUserId())
+            || request.reference() == null
+            || request.reference().isBlank()
+            || request.reference().length() > 40
+            || amount == null
+            || amount.signum() <= 0
+            || amount.stripTrailingZeros().scale() > 2
+            || amount.precision() - amount.scale() > 17
+            || request.currency() == null
+            || request.currency().isBlank()) {
+            throw new WalletException(HttpStatus.BAD_REQUEST, "Wallet transfer request is invalid");
+        }
     }
 
     private void validateReservationRequest(WalletReservationRequest request) {

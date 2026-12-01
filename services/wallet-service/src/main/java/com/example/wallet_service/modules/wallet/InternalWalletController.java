@@ -1,7 +1,9 @@
 package com.example.wallet_service.modules.wallet;
 
 import com.example.wallet_service.modules.wallet.dto.request.WalletReservationRequest;
+import com.example.wallet_service.modules.wallet.dto.request.InternalWalletTransferRequest;
 import com.example.wallet_service.modules.wallet.dto.response.InternalWalletResponse;
+import com.example.wallet_service.modules.wallet.dto.response.InternalWalletTransferResponse;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -41,5 +43,12 @@ public class InternalWalletController {
     public ResponseEntity<Void> release(@PathVariable Long userId, @PathVariable String reference) {
         walletService.releaseReservationForMoneyMovement(userId, reference);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/transfers")
+    public ResponseEntity<InternalWalletTransferResponse> transfer(
+        @Valid @RequestBody InternalWalletTransferRequest request
+    ) {
+        return ResponseEntity.ok(walletService.transferForMoneyMovement(request));
     }
 }

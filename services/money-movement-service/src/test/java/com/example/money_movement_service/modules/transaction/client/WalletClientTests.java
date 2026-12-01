@@ -104,4 +104,41 @@ class WalletClientTests {
         assertEquals(HttpStatus.BAD_GATEWAY, exception.getStatus());
         server.verify();
     }
+
+    @Test
+    void transfersBetweenWalletsThroughTheInternalWalletApi() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        WalletClient client = new WalletClient(builder, "http://wallet.test", "movement-secret");
+
+        server.expect(requestTo("http://wallet.test/internal/wallets/transfers"))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(header("X-Service-API-Key", "movement-secret"))
+            .andExpect(content().json("""
+                {
+                  "senderUserId": 25,
+                  "receiverUserId": 26,
+                  "reference": "TRF-1",
+                  "amount": 12.50,
+                  "currency": "USD"
+                }
+                """))
+            .andRespond(withSuccess(
+                "{\"senderWalletId\":7,\"receiverWalletId\":8,\"currency\":\"USD\"}",
+                MediaType.APPLICATION_JSON
+            ));
+
+        WalletClient.WalletTransfer transfer = client.transfer(
+            25L,
+            26L,
+            "TRF-1",
+            new BigDecimal("12.50"),
+            Currency.USD
+        );
+
+        assertEquals(7L, transfer.senderWalletId());
+        assertEquals(8L, transfer.receiverWalletId());
+        assertEquals("USD", transfer.currency());
+        server.verify();
+    }
 }

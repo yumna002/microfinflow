@@ -11,6 +11,8 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+
+
 @Component
 public class WalletClient {
 
@@ -34,6 +36,7 @@ public class WalletClient {
         this.apiKey = apiKey;
     }
 
+
     public WalletAccount reserveDeposit(
         Long userId,
         String reference,
@@ -50,6 +53,35 @@ public class WalletClient {
         Currency currency
     ) {
         return reserve(userId, reference, amount, currency, ReservationType.WITHDRAWAL);
+    }
+
+    public WalletTransfer transfer(
+        Long senderUserId,
+        Long receiverUserId,
+        String reference,
+        BigDecimal amount,
+        Currency currency
+    ) {
+        WalletTransferRequest request = new WalletTransferRequest(
+            senderUserId,
+            receiverUserId,
+            reference,
+            amount,
+            currency.name()
+        );
+        WalletTransfer transfer = execute(() -> restClient.post()
+            .uri("/internal/wallets/transfers")
+            .header(API_KEY_HEADER, apiKey)
+            .body(request)
+            .retrieve()
+            .body(WalletTransfer.class));
+        if (transfer == null
+            || transfer.senderWalletId() == null
+            || transfer.receiverWalletId() == null
+            || !currency.name().equals(transfer.currency())) {
+            throw new TransactionException(HttpStatus.BAD_GATEWAY, "Wallet service returned an invalid transfer response");
+        }
+        return transfer;
     }
 
     public void completeReservation(Long userId, String reference) {
@@ -141,6 +173,18 @@ public class WalletClient {
     ) {
     }
 
+    private record WalletTransferRequest(
+        Long senderUserId,
+        Long receiverUserId,
+        String reference,
+        BigDecimal amount,
+        String currency
+    ) {
+    }
+
     public record WalletAccount(Long id, BigDecimal balance, String currency) {
+    }
+
+    public record WalletTransfer(Long senderWalletId, Long receiverWalletId, String currency) {
     }
 }
