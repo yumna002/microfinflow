@@ -1,6 +1,8 @@
-package com.example.finflow.modules.wallet;
+package com.example.wallet_service.modules.wallet;
 
 import org.springframework.http.HttpStatus;
+
+
 
 public class WalletException extends RuntimeException {
 
@@ -11,6 +13,7 @@ public class WalletException extends RuntimeException {
         this.status = status;
     }
 
+    
     public HttpStatus getStatus() {
         return status;
     }

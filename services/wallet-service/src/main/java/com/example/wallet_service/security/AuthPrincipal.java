@@ -1,5 +1,6 @@
 package com.example.wallet_service.security;
 
-public class AuthPrincipal {
-    
+
+
+public record AuthPrincipal(Long userId, String role) {
 }

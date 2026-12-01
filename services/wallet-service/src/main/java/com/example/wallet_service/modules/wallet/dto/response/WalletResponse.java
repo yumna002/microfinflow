@@ -1,12 +1,14 @@
-package com.example.finflow.modules.wallet.dto.response;
+package com.example.wallet_service.modules.wallet.dto.response;
 
-import com.example.finflow.modules.wallet.enums.WalletCurrency;
+import com.example.wallet_service.modules.wallet.enums.WalletCurrency;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.Instant;
+
+
 
 public record WalletResponse(
     @NotNull @Positive Long id,

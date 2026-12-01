@@ -1,4 +1,3 @@
-
 spring:
   application:
     name: wallet-service
@@ -21,7 +20,7 @@ server:
 
 auth:
   jwt:
-    public-key-location: ${JWT_PUBLIC_KEY_LOCATION:classpath:keys/public.pem}
+    public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
     issuer: ${JWT_ISSUER:microfinflow-identity}
     audience: ${JWT_AUDIENCE:microfinflow}
 

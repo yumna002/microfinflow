@@ -1,9 +1,11 @@
-package com.example.finflow.modules.wallet.dto.request;
+package com.example.wallet_service.modules.wallet.dto.request;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+
+
 
 public record DepositRequest(
     @NotNull(message = "Deposit amount is required")

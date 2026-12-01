@@ -1,28 +1,21 @@
-package com.example.finflow.modules.wallet.entity;
+package com.example.wallet_service.modules.wallet.entity;
 
-import com.example.finflow.modules.auth.entity.User;
-import com.example.finflow.modules.transaction.entity.Transaction;
-import com.example.finflow.modules.wallet.enums.WalletCurrency;
+import com.example.wallet_service.modules.wallet.enums.WalletCurrency;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
+
+
 
 @Entity
 @Table(
@@ -38,13 +31,8 @@ public class Wallet {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(
-        name = "user_id",
-        nullable = false,
-        foreignKey = @ForeignKey(name = "fk_wallets_user_id")
-    )
-    private User user;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal balance;
@@ -52,9 +40,6 @@ public class Wallet {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 3)
     private WalletCurrency currency;
-
-    @OneToMany(mappedBy = "wallet")
-    private List<Transaction> transactions = new ArrayList<>();
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -65,8 +50,8 @@ public class Wallet {
     protected Wallet() {
     }
 
-    public Wallet(User user) {
-        this.user = user;
+    public Wallet(Long userId) {
+        this.userId = userId;
         this.balance = BigDecimal.ZERO;
         this.currency = WalletCurrency.USD;
     }
@@ -95,8 +80,8 @@ public class Wallet {
         return id;
     }
 
-    public User getUser() {
-        return user;
+    public Long getUserId() {
+        return userId;
     }
 
     public BigDecimal getBalance() {

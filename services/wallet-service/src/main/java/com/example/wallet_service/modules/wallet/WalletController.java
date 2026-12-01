@@ -1,9 +1,9 @@
-package com.example.finflow.modules.wallet;
+package com.example.wallet_service.modules.wallet;
 
-import com.example.finflow.common.response.ApiResponse;
-import com.example.finflow.modules.auth.security.AuthPrincipal;
-import com.example.finflow.modules.wallet.dto.request.DepositRequest;
-import com.example.finflow.modules.wallet.dto.response.WalletResponse;
+import com.example.wallet_service.common.response.ApiResponse;
+import com.example.wallet_service.modules.wallet.dto.request.DepositRequest;
+import com.example.wallet_service.modules.wallet.dto.response.WalletResponse;
+import com.example.wallet_service.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+
 
 @RestController
 @RequestMapping("/api/v1/wallet")
@@ -26,6 +28,7 @@ public class WalletController {
         this.walletService = walletService;
     }
 
+    
     @GetMapping
     public ResponseEntity<ApiResponse<WalletResponse>> getMyWallet(
         @AuthenticationPrincipal AuthPrincipal principal
