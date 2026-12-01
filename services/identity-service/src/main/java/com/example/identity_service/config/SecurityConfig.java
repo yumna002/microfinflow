@@ -2,6 +2,7 @@ package com.example.identity_service.config;
 
 import com.example.identity_service.common.response.ApiResponse;
 import com.example.identity_service.modules.auth.security.AuthJwtAuthenticationConverter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import tools.jackson.databind.ObjectMapper;
 
 
@@ -24,7 +26,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(
         HttpSecurity http,
         AuthJwtAuthenticationConverter authJwtAuthenticationConverter,
-        ObjectMapper objectMapper
+        ObjectMapper objectMapper,
+        @Value("${internal.security.api-key}") String walletServiceApiKey
     ) throws Exception {
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, exception) -> {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
@@ -60,6 +63,7 @@ public class SecurityConfig {
                 "/api/v1/auth/login",
                 "/api/v1/admin/auth/login"
             ).permitAll()
+            .requestMatchers("/internal/**").hasAuthority(ServiceApiKeyAuthenticationFilter.WALLET_AUTHORITY)
             .requestMatchers("/api/v1/wallet", "/api/v1/wallet/**").hasAuthority("user")
             .requestMatchers("/api/v1/transactions", "/api/v1/transactions/**").hasAuthority("user")
             .anyRequest().authenticated()
@@ -74,6 +78,10 @@ public class SecurityConfig {
                 .authenticationEntryPoint(authenticationEntryPoint)
                 .accessDeniedHandler(accessDeniedHandler)
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(authJwtAuthenticationConverter))
+            )
+            .addFilterBefore(
+                new ServiceApiKeyAuthenticationFilter(walletServiceApiKey),
+                BearerTokenAuthenticationFilter.class
             );
 
         return http.build();

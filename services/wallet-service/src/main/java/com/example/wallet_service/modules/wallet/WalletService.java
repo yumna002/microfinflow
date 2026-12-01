@@ -1,5 +1,6 @@
 package com.example.wallet_service.modules.wallet;
 
+import com.example.wallet_service.modules.identity.IdentityUserClient;
 import com.example.wallet_service.modules.wallet.dto.request.DepositRequest;
 import com.example.wallet_service.modules.wallet.dto.response.WalletResponse;
 import com.example.wallet_service.modules.wallet.entity.Wallet;
@@ -18,9 +19,11 @@ public class WalletService {
     //stores the largest balance supported by the wallet's database precision
     private static final BigDecimal MAX_BALANCE = new BigDecimal("99999999999999999.99");
     private final WalletRepository walletRepository;
+    private final IdentityUserClient identityUserClient;
 
-    public WalletService(WalletRepository walletRepository) {
+    public WalletService(WalletRepository walletRepository, IdentityUserClient identityUserClient) {
         this.walletRepository = walletRepository;
+        this.identityUserClient = identityUserClient;
     }
 
 
@@ -30,6 +33,9 @@ public class WalletService {
         //rejects duplicate wallets while the database unique constraint handles concurrent requests
         if (walletRepository.existsByUserId(principal.userId())) {
             throw new WalletException(HttpStatus.CONFLICT, "User already has a wallet");
+        }
+        if (!identityUserClient.userExists(principal.userId())) {
+            throw new WalletException(HttpStatus.NOT_FOUND, "User not found");
         }
 
         //creates and saves a wallet with its owner and default values

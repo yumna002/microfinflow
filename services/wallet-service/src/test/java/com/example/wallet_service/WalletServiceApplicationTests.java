@@ -3,6 +3,7 @@ package com.example.wallet_service;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.example.wallet_service.modules.identity.IdentityUserClient;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,8 +27,11 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -36,15 +40,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class WalletServiceApplicationTests {
 
+	private static final String WALLET_API_KEY = "test-wallet-identity-api-key";
 	private static final KeyPair TEST_KEY_PAIR = generateTestKeyPair();
 	private static final Path TEST_PUBLIC_KEY = createTestPublicKey(TEST_KEY_PAIR);
 
 	@Autowired
 	private MockMvc mockMvc;
 
+	@MockitoBean
+	private IdentityUserClient identityUserClient;
+
 	@DynamicPropertySource
 	static void jwtProperties(DynamicPropertyRegistry registry) {
 		registry.add("auth.jwt.public-key-location", () -> TEST_PUBLIC_KEY.toUri().toString());
+		registry.add("wallet.identity.service.base-url", () -> "http://localhost:8081");
+		registry.add("wallet.identity.service.api-key", () -> WALLET_API_KEY);
 	}
 
 	@Test
@@ -61,9 +71,20 @@ class WalletServiceApplicationTests {
 	@Transactional
 	void validIdentityTokenAuthenticatesLocallyAndCreatesWallet() throws Exception {
 		long userId = Math.abs(System.nanoTime()) + 1;
+		when(identityUserClient.userExists(userId)).thenReturn(true);
 		mockMvc.perform(post("/api/v1/wallet")
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + createAccessToken(userId)))
 			.andExpect(status().isCreated());
+	}
+
+	@Test
+	void walletCreationRejectsUsersNotFoundByIdentityService() throws Exception {
+		long userId = Math.abs(System.nanoTime()) + 1;
+		when(identityUserClient.userExists(userId)).thenReturn(false);
+
+		mockMvc.perform(post("/api/v1/wallet")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + createAccessToken(userId)))
+			.andExpect(status().isNotFound());
 	}
 
 	private static KeyPair generateTestKeyPair() {

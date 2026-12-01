@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:./.env[.properties]
   application:
     name: wallet-service
 
@@ -23,6 +25,12 @@ auth:
     public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
     issuer: ${JWT_ISSUER:microfinflow-identity}
     audience: ${JWT_AUDIENCE:microfinflow}
+
+wallet:
+  identity:
+    service:
+      base-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+      api-key: ${WALLET_IDENTITY_API_KEY}
 
 springdoc:
   api-docs:

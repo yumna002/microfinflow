@@ -1,5 +1,6 @@
 spring:
   config:
+    import: optional:file:./.env[.properties]
   application:
     name: identity-service
 
@@ -26,6 +27,10 @@ auth:
     access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
     issuer: ${JWT_ISSUER:microfinflow-identity}
     audience: ${JWT_AUDIENCE:microfinflow}
+
+internal:
+  security:
+    api-key: ${WALLET_IDENTITY_API_KEY}
 
 springdoc:
   api-docs:
