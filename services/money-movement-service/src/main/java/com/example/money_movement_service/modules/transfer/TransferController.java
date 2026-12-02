@@ -1,6 +1,7 @@
 package com.example.money_movement_service.modules.transfer;
 
 import com.example.money_movement_service.common.response.ApiResponse;
+import com.example.money_movement_service.messaging.producer.ProducerService;
 import com.example.money_movement_service.modules.transfer.dto.request.CreateTransferRequest;
 import com.example.money_movement_service.modules.transfer.dto.response.TransferResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -26,11 +27,27 @@ import org.springframework.web.bind.annotation.RestController;
 public class TransferController {
 
     private final TransferService transferService;
+    private final ProducerService producerService;
 
-    public TransferController(TransferService transferService) {
+    public TransferController(TransferService transferService, ProducerService producerService) {
         this.transferService = transferService;
+        this.producerService = producerService;
     }
 
+
+    @PostMapping("/test-event")
+    public ResponseEntity<ApiResponse<String>> testEvent() {
+        System.out.println("Publishing test event to RabbitMQ in api...");
+        producerService.publishTransferCreatedEvent();
+
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(
+            ApiResponse.success(
+                HttpStatus.ACCEPTED.value(),
+                "Test event published",
+                "Transfer-created test event sent to RabbitMQ"
+            )
+        );
+    }
 
     @PostMapping
     public ResponseEntity<ApiResponse<TransferResponse>> createTransfer(@Valid @RequestBody CreateTransferRequest request) {

@@ -3,6 +3,11 @@ spring:
     import: optional:file:./.env[.properties]
   application:
     name: wallet-service
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:finflow}
+    password: ${RABBITMQ_PASSWORD:finflow_dev_password}
 
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:wallet_db}
